@@ -1,12 +1,17 @@
 package com.example.demo.CyclicCleaner;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.example.demo.Configs.SupabaseProperties;
 import com.example.demo.Models.DoctorsModels.Doctor;
 import com.example.demo.Models.DoctorsModels.DoctorJoinRequest;
+import com.example.demo.Models.Hospitals.DoctorsHospitalJoinRequest;
+import com.example.demo.Models.Hospitals.Hospital;
+import com.example.demo.Models.Hospitals.HospitalJoinRequest;
 import com.example.demo.Models.UserModels.User;
 import com.example.demo.Models.UserModels.UserContact;
 import com.example.demo.Models.UserModels.UserGender;
@@ -14,11 +19,15 @@ import com.example.demo.Models.UserModels.UserLocation;
 import com.example.demo.Models.UserModels.UserTypes;
 import com.example.demo.Repositories.DoctorsRepository.DoctorRepository;
 import com.example.demo.Repositories.DoctorsRepository.DoctorsJoinRequestRepository;
+import com.example.demo.Repositories.HospitalRepositories.DoctorsHospitalJoinRequestRepository;
+import com.example.demo.Repositories.HospitalRepositories.HospitalJoinRequestRepository;
+import com.example.demo.Repositories.HospitalRepositories.HospitalRepository;
 import com.example.demo.Repositories.UserRepositories.UserContactRepository;
 import com.example.demo.Repositories.UserRepositories.UserGenderRepository;
 import com.example.demo.Repositories.UserRepositories.UserLocationRepository;
 import com.example.demo.Repositories.UserRepositories.UserRepository;
 import com.example.demo.Repositories.UserRepositories.UserTypeRepository;
+import com.example.demo.Services.SupabaseServices.SupabaseStorageService;
 import com.example.demo.Services.UserServices.RedisService;
 
 @Service
@@ -40,10 +49,25 @@ public class Cleaner {
 	private UserTypeRepository typeRepository;
 
 	@Autowired
+	private DoctorsHospitalJoinRequestRepository doctorsHospitalJoinRequestRepository;
+
+	@Autowired
 	private DoctorsJoinRequestRepository doctorJoinRequestRepository;
 
 	@Autowired
 	private DoctorRepository doctorRepository;
+
+	@Autowired
+	private HospitalRepository hospitalRepository;
+
+	@Autowired
+	private HospitalJoinRequestRepository hospitalJoinRequestRepository;
+
+	@Autowired
+	private SupabaseStorageService supabaseStorageService;
+
+	@Autowired
+	private SupabaseProperties supabaseProperties;
 
 	@Autowired
 	private RedisService redisService;
@@ -65,6 +89,38 @@ public class Cleaner {
 			if (deleted >= 1) {
 
 				redisService.clearAllCaches();
+
+				try {
+
+					List<HospitalJoinRequest> list = hospitalJoinRequestRepository.findByOwnerId(user.getId());
+
+					for (HospitalJoinRequest request : list) {
+
+						removeHospitalJoinRequest(request.getId());
+
+					}
+
+				} catch (Exception e) {
+
+					System.out.println(e.getMessage());
+
+				}
+
+				try {
+
+					List<Hospital> list = hospitalRepository.findByOwnerId(user.getId());
+
+					for (Hospital request : list) {
+
+						removeHospitalJoinRequest(request.getId());
+
+					}
+
+				} catch (Exception e) {
+
+					System.out.println(e.getMessage());
+
+				}
 
 				try {
 
@@ -198,6 +254,38 @@ public class Cleaner {
 
 					try {
 
+						List<HospitalJoinRequest> list = hospitalJoinRequestRepository.findByOwnerId(i.getId());
+
+						for (HospitalJoinRequest request : list) {
+
+							removeHospitalJoinRequest(request.getId());
+
+						}
+
+					} catch (Exception e) {
+
+						System.out.println(e.getMessage());
+
+					}
+
+					try {
+
+						List<Hospital> list = hospitalRepository.findByOwnerId(i.getId());
+
+						for (Hospital request : list) {
+
+							removeHospitalJoinRequest(request.getId());
+
+						}
+
+					} catch (Exception e) {
+
+						System.out.println(e.getMessage());
+
+					}
+
+					try {
+
 						Doctor doctor = doctorRepository.findByUserId(i.getId());
 
 						if (doctor != null) {
@@ -295,6 +383,38 @@ public class Cleaner {
 				redisService.clearAllCaches();
 
 				for (User i : users) {
+
+					try {
+
+						List<HospitalJoinRequest> list = hospitalJoinRequestRepository.findByOwnerId(i.getId());
+
+						for (HospitalJoinRequest request : list) {
+
+							removeHospitalJoinRequest(request.getId());
+
+						}
+
+					} catch (Exception e) {
+
+						System.out.println(e.getMessage());
+
+					}
+
+					try {
+
+						List<Hospital> list = hospitalRepository.findByOwnerId(i.getId());
+
+						for (Hospital request : list) {
+
+							removeHospitalJoinRequest(request.getId());
+
+						}
+
+					} catch (Exception e) {
+
+						System.out.println(e.getMessage());
+
+					}
 
 					try {
 
@@ -706,6 +826,28 @@ public class Cleaner {
 
 			if (count != doctorRepository.count()) {
 
+				try {
+
+					List<DoctorsHospitalJoinRequest> list = doctorsHospitalJoinRequestRepository
+							.findByDoctorsId(doctor.getId());
+
+					if (list.isEmpty()) {
+
+						throw new Exception();
+
+					}
+
+					List<String> ids = list.stream().map(DoctorsHospitalJoinRequest::getId)
+							.collect(Collectors.toList());
+
+					doctorsHospitalJoinRequestRepository.deleteAllById(ids);
+
+				} catch (Exception e) {
+
+					System.out.println(e.getMessage());
+
+				}
+
 				return true;
 
 			} else {
@@ -713,6 +855,123 @@ public class Cleaner {
 				return false;
 
 			}
+
+		} catch (Exception e) {
+
+			return false;
+
+		}
+
+	}
+
+	public boolean removeHospitalJoinRequest(String id) {
+
+		HospitalJoinRequest request = null;
+
+		try {
+
+			request = hospitalJoinRequestRepository.findById(id).get();
+
+			if (request == null) {
+
+				throw new Exception();
+
+			}
+
+			long count = hospitalJoinRequestRepository.count();
+
+			System.out.println("hospital join request count :- " + count);
+
+			hospitalJoinRequestRepository.deleteById(id);
+
+			System.out.println("does it deleted? " + (count != hospitalJoinRequestRepository.count()));
+
+			boolean deleted = count != hospitalJoinRequestRepository.count();
+
+			if (deleted) {
+
+			}
+
+			return deleted;
+
+		} catch (Exception e) {
+
+			return false;
+
+		}
+
+	}
+
+	public boolean removeHospital(String id) {
+
+		try {
+
+			Hospital hospital = hospitalRepository.findById(id).get();
+
+			if (hospital == null) {
+
+				throw new Exception();
+
+			}
+
+			long count = hospitalRepository.count();
+
+			hospitalRepository.deleteById(id);
+
+			boolean deleted = count != hospitalRepository.count();
+
+			if (deleted) {
+
+				try {
+
+					List<DoctorsHospitalJoinRequest> list = doctorsHospitalJoinRequestRepository
+							.findByHospitalId(hospital.getId());
+
+					if (list.isEmpty()) {
+
+						throw new Exception();
+
+					}
+
+					List<String> ids = list.stream().map(DoctorsHospitalJoinRequest::getId)
+							.collect(Collectors.toList());
+
+					doctorsHospitalJoinRequestRepository.deleteAllById(ids);
+
+				} catch (Exception e) {
+
+					System.out.println(e.getMessage());
+
+				}
+
+				String urlPrefix = "https://uuqcmhsbjbjnsmwqagvs.supabase.co/storage/v1/object/public/doctor_attachment/";
+
+				for (String i : hospital.getDocuments()) {
+
+					try {
+
+						try {
+
+							String fileName = i.split(urlPrefix)[1];
+
+							System.out.println("deleted file name:- " + fileName);
+
+							supabaseStorageService.deleteFile(
+									supabaseProperties.getBucket().getDoctorJoinRequestattachment(), fileName);
+
+						} catch (Exception e) {
+							System.out.println("file removing error:- " + e.getMessage());
+						}
+
+					} catch (Exception e) {
+
+					}
+
+				}
+
+			}
+
+			return deleted;
 
 		} catch (Exception e) {
 

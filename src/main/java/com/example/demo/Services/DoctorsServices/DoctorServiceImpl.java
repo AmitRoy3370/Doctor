@@ -89,7 +89,8 @@ public class DoctorServiceImpl implements DoctorService {
 
 		if (id == null || doctor == null || userId == null || !doctor.getUserId().equals(userId)
 				|| doctor.getBmdcRegistrationNumber() == null || doctor.getQualification() == null
-				|| (doctor.getSpecialist() == null || doctor.getSpecialist().isEmpty()) || doctor.getAccepted_user() == null) {
+				|| (doctor.getSpecialist() == null || doctor.getSpecialist().isEmpty())
+				|| doctor.getAccepted_user() == null) {
 
 			throw new NullPointerException("False request....");
 
@@ -110,6 +111,30 @@ public class DoctorServiceImpl implements DoctorService {
 		} catch (Exception e) {
 
 			throw new NoSuchElementException("No such user exist at here...");
+
+		}
+
+		try {
+
+			UserTypes types = typeRepository.findByUserId(userId);
+
+			if (types == null) {
+
+				throw new Exception();
+
+			}
+
+			boolean isDoctor = types.getType().stream().anyMatch(e -> e.name().equals("Doctor"));
+
+			if (!isDoctor) {
+
+				throw new Exception();
+
+			}
+
+		} catch (Exception e) {
+
+			throw new ArithmeticException("You don't have the role to be a doctor at here...");
 
 		}
 
@@ -238,11 +263,11 @@ public class DoctorServiceImpl implements DoctorService {
 
 		if (cv != null && !cv.isEmpty()) {
 
-                if(supabaseStorageService.fileExists(supabaseProperties.getBucket().getCv(), user.getUserName())) {
+			if (supabaseStorageService.fileExists(supabaseProperties.getBucket().getCv(), user.getUserName())) {
 
-                    supabaseStorageService.deleteFile(supabaseProperties.getBucket().getCv(), user.getUserName());
+				supabaseStorageService.deleteFile(supabaseProperties.getBucket().getCv(), user.getUserName());
 
-                }
+			}
 
 			String contentType = cv.getContentType();
 
@@ -386,7 +411,7 @@ public class DoctorServiceImpl implements DoctorService {
 
 	}
 
-		@Override
+	@Override
 	@Cacheable(value = cacheValue, key = "'findByAcceptedUser_' + #accepted_user")
 	public List<DoctorResponse> findByAccepted_user(String accepted_user) {
 
@@ -424,8 +449,7 @@ public class DoctorServiceImpl implements DoctorService {
 
 			// 2. Build the base URL, stripping out the old page and size params
 			String baseUrl = ServletUriComponentsBuilder.fromRequestUri(http).replaceQueryParam("page")
-					.replaceQueryParam("size")
-					.toUriString();
+					.replaceQueryParam("size").toUriString();
 
 			// 3. Safely append our new page/size
 			String separator = baseUrl.contains("?") ? "&" : "?";
@@ -1242,7 +1266,7 @@ public class DoctorServiceImpl implements DoctorService {
 
 		try {
 
-		    joinRequest = doctorRepository.findById(id).get();
+			joinRequest = doctorRepository.findById(id).get();
 
 			if (joinRequest == null) {
 
@@ -1250,10 +1274,9 @@ public class DoctorServiceImpl implements DoctorService {
 
 			}
 
+		} catch (Exception e) {
 
-		} catch(Exception e) {
-
-		    throw new NoSuchElementException("No such doctor find at here...");
+			throw new NoSuchElementException("No such doctor find at here...");
 
 		}
 
@@ -1269,16 +1292,15 @@ public class DoctorServiceImpl implements DoctorService {
 
 			}
 
-			boolean isAdmin = type.getType().stream()
-    .anyMatch(t -> t.name().equals("ADMIN"));
+			boolean isAdmin = type.getType().stream().anyMatch(t -> t.name().equals("ADMIN"));
 
 			if (!isAdmin || !joinRequest.getAccepted_user().equals(user.getId())) {
 
 				return cleaner.removeDoctorsJoinRequest(id);
 
-			} else if(isAdmin && joinRequest.getAccepted_user().equals(user.getId())) {
+			} else if (isAdmin && joinRequest.getAccepted_user().equals(user.getId())) {
 
-               return cleaner.removeDoctor(id);
+				return cleaner.removeDoctor(id);
 			}
 
 		} catch (Exception e) {

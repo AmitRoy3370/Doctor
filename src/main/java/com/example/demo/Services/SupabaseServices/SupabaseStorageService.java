@@ -133,6 +133,8 @@ public class SupabaseStorageService {
                     + "/storage/v1/object/"
                     + bucketName + "/" + fileName;
 
+                    System.out.println("file url:- " + url);
+
             Request request = new Request.Builder()
                     .url(url)
                     .header("apikey", getKey())
@@ -148,6 +150,8 @@ public class SupabaseStorageService {
                         ? response.body().string()
                         : "";
 
+                        System.out.println("response Body:- " + responseBody);
+
                 if (!response.isSuccessful()) {
                     throw new IOException(
                             "Supabase delete failed. HTTP "
@@ -162,7 +166,25 @@ public class SupabaseStorageService {
                     + e.getMessage(), e);
         }
     }
-    
+
+    public byte[] downloadFile(String bucketName, String fileName) {
+       String url = getBaseUrl() + "/storage/v1/object/" + bucketName + "/" + fileName;
+       Request request = new Request.Builder()
+            .url(url)
+            .header("apikey", getKey())
+            .header("Authorization", "Bearer " + getKey())
+            .get()
+            .build();
+       try (Response response = client.newCall(request).execute()) {
+           if (!response.isSuccessful() || response.body() == null) {
+               throw new IOException("Download failed: HTTP " + response.code());
+           }
+           return response.body().bytes();
+       } catch (IOException e) {
+           throw new RuntimeException("Failed to download file: " + e.getMessage(), e);
+       }
+    }
+
     /**
      * Check if a file exists in the specified bucket.
      * @return true if exists (HTTP 200), false if not exists (HTTP 404)
@@ -203,7 +225,7 @@ public class SupabaseStorageService {
                     + e.getMessage(), e);
         }
     }
-    
+
     public boolean isValidSupabaseUrl(String url) {
         if (url == null || url.isBlank()) {
             return false;
@@ -265,5 +287,5 @@ public class SupabaseStorageService {
             return false;
         }
     }
-    
+
 }

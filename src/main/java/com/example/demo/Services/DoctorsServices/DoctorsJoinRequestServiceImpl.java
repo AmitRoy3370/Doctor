@@ -119,6 +119,30 @@ public class DoctorsJoinRequestServiceImpl implements DoctorsJoinRequestService 
 
 		try {
 
+			UserTypes types = typeRepository.findByUserId(userId);
+
+			if (types == null) {
+
+				throw new Exception();
+
+			}
+
+			boolean isDoctor = types.getType().stream().anyMatch(e -> e.name().equals("Doctor"));
+
+			if (!isDoctor) {
+
+				throw new Exception();
+
+			}
+
+		} catch (Exception e) {
+
+			throw new ArithmeticException("You don't have the role to be a doctor at here...");
+
+		}
+
+		try {
+
 			DoctorJoinRequest joinRequest = joinRequestRepository
 					.findByBmdcRegistrationNumber(request.getBmdcRegistrationNumber());
 
@@ -282,6 +306,30 @@ public class DoctorsJoinRequestServiceImpl implements DoctorsJoinRequestService 
 
 		try {
 
+			UserTypes types = typeRepository.findByUserId(userId);
+
+			if (types == null) {
+
+				throw new Exception();
+
+			}
+
+			boolean isDoctor = types.getType().stream().anyMatch(e -> e.name().equals("Doctor"));
+
+			if (!isDoctor) {
+
+				throw new Exception();
+
+			}
+
+		} catch (Exception e) {
+
+			throw new ArithmeticException("You don't have the role to be a doctor at here...");
+
+		}
+
+		try {
+
 			DoctorJoinRequest joinRequest = joinRequestRepository.findById(id).get();
 
 			if (joinRequest == null) {
@@ -433,11 +481,11 @@ public class DoctorsJoinRequestServiceImpl implements DoctorsJoinRequestService 
 
 		if (cv != null && !cv.isEmpty()) {
 
-                if(supabaseStorageService.fileExists(supabaseProperties.getBucket().getCv(), user.getUserName())) {
+			if (supabaseStorageService.fileExists(supabaseProperties.getBucket().getCv(), user.getUserName())) {
 
-                    supabaseStorageService.deleteFile(supabaseProperties.getBucket().getCv(), user.getUserName());
+				supabaseStorageService.deleteFile(supabaseProperties.getBucket().getCv(), user.getUserName());
 
-                }
+			}
 
 			String contentType = cv.getContentType();
 
@@ -543,15 +591,13 @@ public class DoctorsJoinRequestServiceImpl implements DoctorsJoinRequestService 
 			System.out.println("type is admin :- " + type.getType().contains("ADMIN"));
 
 			System.out.println("1. Type object is null? " + (type == null));
-System.out.println("2. What is the raw type value? " + type.getType());
-System.out.println("3. What is the class of the type? " + type.getType().getClass().getName());
-System.out.println("4. What is UserType.ADMIN? " + UserType.ADMIN);
+			System.out.println("2. What is the raw type value? " + type.getType());
+			System.out.println("3. What is the class of the type? " + type.getType().getClass().getName());
+			System.out.println("4. What is UserType.ADMIN? " + UserType.ADMIN);
 
-            boolean isAdmin = type.getType().stream()
-    .anyMatch(t -> t.name().equals("ADMIN"));
+			boolean isAdmin = type.getType().stream().anyMatch(t -> t.name().equals("ADMIN"));
 
-    System.out.println("user is an admin :- " + isAdmin);
-
+			System.out.println("user is an admin :- " + isAdmin);
 
 			if (!isAdmin) {
 
@@ -593,19 +639,17 @@ System.out.println("4. What is UserType.ADMIN? " + UserType.ADMIN);
 
 		try {
 
-		    if(joinRequest.getUserId().equals(userId)) {
+			if (joinRequest.getUserId().equals(userId)) {
 
-                    throw new Exception();
+				throw new Exception();
 
-		    } else {
+			} else {
 
+			}
 
+		} catch (Exception e) {
 
-		    }
-
-		} catch(Exception e) {
-
-		    throw new ArithmeticException("You can't accept you as a doctor...");
+			throw new ArithmeticException("You can't accept you as a doctor...");
 
 		}
 
@@ -687,8 +731,7 @@ System.out.println("4. What is UserType.ADMIN? " + UserType.ADMIN);
 	@Cacheable(value = cacheValue, key = "'findAllPaginated_' + #page")
 	public DoctorJoinRequestPageResponse findAll(Pageable page, HttpServletRequest http) {
 
-	    System.out.println("I am in find all service....");
-
+		System.out.println("I am in find all service....");
 
 		// 1. Fetch from DB (no need for try-catch just for this)
 		Page<DoctorJoinRequest> request = joinRequestRepository.findAll(page);
@@ -1487,16 +1530,13 @@ System.out.println("4. What is UserType.ADMIN? " + UserType.ADMIN);
 
 			}
 
-			boolean isAdmin = type.getType().stream()
-    .anyMatch(t -> t.name().equals("ADMIN"));
-
+			boolean isAdmin = type.getType().stream().anyMatch(t -> t.name().equals("ADMIN"));
 
 			if (!isAdmin) {
 
 				throw new Exception();
 
 			}
-
 
 			if (isAdmin) {
 
@@ -1506,7 +1546,7 @@ System.out.println("4. What is UserType.ADMIN? " + UserType.ADMIN);
 
 		} catch (Exception e) {
 
-			//throw new ArithmeticException("Only admin can accept any doctor");
+			// throw new ArithmeticException("Only admin can accept any doctor");
 
 		}
 
