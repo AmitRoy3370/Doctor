@@ -1,21 +1,35 @@
 package CyclicCleaner;
 
 import java.util.List;
+import java.util.stream.Collectors;
 
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.stereotype.Service;
 
+import com.example.demo.Models.Hospitals.HospitalJoinRequest;
 import com.example.demo.Models.UserModels.User;
 import com.example.demo.Models.UserModels.UserContact;
 import com.example.demo.Models.UserModels.UserGender;
 import com.example.demo.Models.UserModels.UserLocation;
 import com.example.demo.Models.UserModels.UserTypes;
+import com.example.demo.Repositories.HospitalRepositories.HospitalJoinRequestRepository;
 import com.example.demo.Repositories.UserRepositories.UserContactRepository;
 import com.example.demo.Repositories.UserRepositories.UserGenderRepository;
 import com.example.demo.Repositories.UserRepositories.UserLocationRepository;
 import com.example.demo.Repositories.UserRepositories.UserRepository;
 import com.example.demo.Repositories.UserRepositories.UserTypeRepository;
 import com.example.demo.Services.UserServices.RedisService;
+import com.example.demo700.Model.ChatModels.ChatMessage;
+import com.example.demo700.Model.ChatModels.Group;
+import com.example.demo700.Model.ChatModels.GroupMessage;
+import com.example.demo700.Model.ChatModels.ReadableChat;
+import com.example.demo700.Model.NotificationModel.Notification;
+import com.example.demo700.Repositories.ChatRepositories.ChatMessageRepository;
+import com.example.demo700.Repositories.ChatRepositories.GroupMessageRepository;
+import com.example.demo700.Repositories.ChatRepositories.GroupRepository;
+import com.example.demo700.Repositories.ChatRepositories.ReadableChatRepository;
+import com.example.demo700.Repositories.NotificationRepository.NotificationRepository;
+
 
 @Service
 public class Cleaner {
@@ -37,7 +51,25 @@ public class Cleaner {
 
 	@Autowired
 	private RedisService redisService;
+	
+	@Autowired
+	private GroupRepository groupRepository;
 
+	@Autowired
+	private ChatMessageRepository chatMessageRepository;
+	
+	@Autowired
+	private GroupMessageRepository groupMessageRepository;
+	
+	@Autowired
+	private NotificationRepository notificationRepository;
+	
+	@Autowired
+	private ReadableChatRepository readableChatRepository;
+	
+	@Autowired
+	private HospitalJoinRequestRepository hospitalJoinRequestRepository;
+	
 	public boolean removeUserById(String id) {
 
 		try {
@@ -542,6 +574,183 @@ public class Cleaner {
 
 		}
 
+	}
+	
+	public void removeGroup(String id) {
+
+		try {
+
+			Group group = groupRepository.findById(id).get();
+
+			if (group == null) {
+
+				throw new Exception();
+
+			}
+
+			long count = groupRepository.count();
+
+			groupRepository.deleteById(id);
+
+			if (count != groupRepository.count()) {
+
+				List<GroupMessage> list = groupMessageRepository.findByGroupIdOrderByTimestampAsc(group.getId());
+
+				if (list.isEmpty()) {
+
+					throw new Exception();
+
+				}
+
+				List<String> ids = list.stream().map(GroupMessage::getId).collect(Collectors.toList());
+
+				groupMessageRepository.deleteAllById(ids);
+
+			}
+
+		} catch (Exception e) {
+
+		}
+
+	}
+
+	public void removeGroupMessage(String id) {
+
+		try {
+
+			GroupMessage groupMessage = groupMessageRepository.findById(id).get();
+
+			if (groupMessage == null) {
+
+				throw new Exception();
+
+			}
+
+			long count = groupMessageRepository.count();
+
+			groupMessageRepository.deleteById(id);
+
+			if (count != groupMessageRepository.count()) {
+
+			}
+
+		} catch (Exception e) {
+
+		}
+
+	}
+
+
+	public void removeReadableChat(String id) {
+
+		try {
+
+			ReadableChat readableChat = readableChatRepository.findById(id).get();
+
+			if (readableChat != null) {
+
+				long count = readableChatRepository.count();
+
+				readableChatRepository.deleteById(id);
+
+				if (count != readableChatRepository.count()) {
+
+				}
+
+			}
+
+		} catch (Exception e) {
+
+		}
+
+	}
+
+	public void removeChatMessage(String id) {
+
+		try {
+
+			ChatMessage chatMessage = chatMessageRepository.findById(id).get();
+
+			if (chatMessage != null) {
+
+				long count = chatMessageRepository.count();
+
+				chatMessageRepository.deleteById(id);
+
+				if (count != chatMessageRepository.count()) {
+
+					try {
+
+						ReadableChat readableChat = readableChatRepository.findByChatId(chatMessage.getId());
+
+						if (readableChat != null) {
+
+							removeReadableChat(readableChat.getId());
+
+						}
+
+					} catch (Exception e) {
+
+					}
+
+				}
+
+			}
+
+		} catch (Exception e) {
+
+		}
+
+	}
+
+	public void removeNotification(String id) {
+
+		try {
+
+			Notification notification = notificationRepository.findById(id).get();
+
+			if (notification != null) {
+
+				long count = notificationRepository.count();
+
+				notificationRepository.deleteById(id);
+
+				if (count != notificationRepository.count()) {
+
+				}
+
+			}
+
+		} catch (Exception e) {
+
+		}
+
+	}
+	
+	public boolean removeHospitalJoinRequest(String id) {
+		
+		try {
+			
+			HospitalJoinRequest request = hospitalJoinRequestRepository.findById(id).get();
+			
+			if(request == null) {
+				
+				throw new Exception();
+				
+			}
+			
+			long count = hospitalJoinRequestRepository.count();
+			
+			hospitalJoinRequestRepository.deleteById(id);
+			
+			return count != hospitalJoinRequestRepository.count();
+			
+		} catch(Exception e) {
+			
+			return false;
+			
+		}
+		
 	}
 
 }

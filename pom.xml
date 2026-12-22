@@ -25,6 +25,30 @@
 	</properties>
 
 	<dependencies>
+
+		<!-- WebSocket + STOMP support (provides SimpMessagingTemplate,
+		@EnableWebSocketMessageBroker, etc.) -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-websocket</artifactId>
+		</dependency>
+
+		<!-- Web & Web Services -->
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-web</artifactId>
+		</dependency>
+		<dependency>
+			<groupId>org.springframework.boot</groupId>
+			<artifactId>spring-boot-starter-websocket</artifactId>
+		</dependency>
+
+		<dependency>
+			<groupId>io.hypersistence</groupId>
+			<artifactId>hypersistence-utils-hibernate-63</artifactId>
+			<version>3.8.3</version>
+		</dependency>
+
 		<!-- Web & Web Services -->
 		<dependency>
 			<groupId>org.springframework.boot</groupId>
@@ -40,17 +64,17 @@
 			<groupId>com.squareup.okhttp3</groupId>
 			<artifactId>okhttp</artifactId>
 		</dependency>
-                <dependency>
-                        <groupId>org.apache.tika</groupId>
-                        <artifactId>tika-core</artifactId>
-                        <version>3.0.0</version> <!-- Use the latest stable version -->
-                </dependency>
+		<dependency>
+			<groupId>org.apache.tika</groupId>
+			<artifactId>tika-core</artifactId>
+			<version>3.0.0</version> <!-- Use the latest stable version -->
+		</dependency>
 
-                <dependency>
-                   <groupId>io.hypersistence</groupId>
-                   <artifactId>hypersistence-utils-hibernate-63</artifactId>
-                   <version>3.8.3</version>
-                </dependency>
+		<dependency>
+			<groupId>io.hypersistence</groupId>
+			<artifactId>hypersistence-utils-hibernate-63</artifactId>
+			<version>3.8.3</version>
+		</dependency>
 
 		<!-- Spring Data Redis -->
 		<dependency>

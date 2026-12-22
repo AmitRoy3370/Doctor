@@ -70,18 +70,54 @@ public class UserServiceImpl implements UserService {
 	private Cleaner cleaner;
 
 	@Autowired
+	private MFAServices mfaService;
+
+	@Autowired
 	private SupabaseStorageService supabaseStorageService;
 
 	private BCryptPasswordEncoder passwordEncoder = new BCryptPasswordEncoder();
 
 	private static final String cacheValue = "User";
 
+	public record DeviceInfo(String channel, String os, String client, String ip) {
+	}
+
+	private DeviceInfo detectDevice(String userAgent, String secChPlatform, String ip) {
+		String ua = userAgent == null ? "" : userAgent.toLowerCase();
+
+		String os = "UNKNOWN";
+		if (secChPlatform != null && !secChPlatform.isBlank()) {
+			os = secChPlatform.replace("\"", "").trim();
+		} else if (ua.contains("android")) {
+			os = "Android";
+		} else if (ua.contains("iphone") || ua.contains("ipad") || ua.contains("ios")) {
+			os = "iOS";
+		} else if (ua.contains("windows")) {
+			os = "Windows";
+		} else if (ua.contains("mac os") || ua.contains("macintosh")) {
+			os = "macOS";
+		} else if (ua.contains("linux")) {
+			os = "Linux";
+		}
+
+		String channel;
+		if (ua.contains("dart") || ua.contains("flutter") || ua.contains("okhttp") || ua.contains("android")
+				|| ua.contains("iphone")) {
+			channel = "MOBILE";
+		} else {
+			channel = "WEB";
+		}
+
+		return new DeviceInfo(channel, os, userAgent == null ? "unknown" : userAgent, ip);
+	}
+
 	@Override
 	@Caching(evict = { @CacheEvict(value = cacheValue, allEntries = true),
 			@CacheEvict(value = "UserContact", allEntries = true), @CacheEvict(value = "UserGender", allEntries = true),
 			@CacheEvict(value = "UserLocation", allEntries = true),
 			@CacheEvict(value = "UserTypes", allEntries = true) })
-	public JwtResponse createUser(User user, MultipartFile file) {
+	public JwtResponse createUser(User user, MultipartFile file, String userAgent, String clientHintPlatform,
+			String clientIp) {
 
 		if (user == null) {
 			throw new NullPointerException("False request...");
@@ -141,12 +177,29 @@ public class UserServiceImpl implements UserService {
 		}
 
 		String token = jwtUtil.generateToken(user.getId(), user.getUserName());
-		return new JwtResponse(token, user.getId());
+		JwtResponse response = new JwtResponse(token, user.getId());
+
+		System.out.println("Generated token:- " + token);
+
+		System.out.println("Collecting device info...");
+
+		DeviceInfo device = detectDevice(userAgent, clientHintPlatform, clientIp);
+
+		System.out.println("channel name:- " + device.channel());
+
+		MFAServices.IssuedChallenge challenge = mfaService.createChallenge(user.getId(), device.channel());
+
+		response.setChallengeId(challenge.challengeId());
+		response.setOtp(challenge.otp());
+
+		return response;
+
 	}
 
 	@Override
 	@Cacheable(value = cacheValue, key = "'login_' + #userName + '_' + #password")
-	public JwtResponse logIn(String userName, String password) {
+	public JwtResponse logIn(String userName, String password, String userAgent, String clientHintPlatform,
+			String clientIp) {
 
 		if (userName == null || password == null) {
 			throw new NullPointerException("False request...");
@@ -162,7 +215,27 @@ public class UserServiceImpl implements UserService {
 			}
 
 			String token = jwtUtil.generateToken(user.getId(), user.getUserName());
-			return new JwtResponse(token, user.getId());
+			JwtResponse response = new JwtResponse(token, user.getId());
+			System.out.println("Generated token:- " + token);
+
+		    System.out.println("Collecting device info...");
+
+			DeviceInfo device = detectDevice(userAgent, clientHintPlatform, clientIp);
+
+			System.out.println("channel name:- " + device.channel());
+
+			MFAServices.IssuedChallenge challenge = mfaService.createChallenge(user.getId(), device.channel());
+
+			System.out.println("channel name:- " + device.channel());
+
+			System.out.println("challenge is null:- " + (challenge == null));
+
+			System.out.println("channel otp:- " + challenge.otp());
+
+			response.setChallengeId(challenge.challengeId());
+			response.setOtp(challenge.otp());
+
+			return response;
 
 		} catch (Exception e) {
 			throw new ArithmeticException("Invalid credential...");

@@ -15,8 +15,10 @@ import com.example.demo.DTOFiles.UserResponseDTO;
 public interface UserService {
 
     // ---- Auth ----
-    public JwtResponse createUser(User user, MultipartFile profileImage);
-    public JwtResponse logIn(String userName, String password);
+    public JwtResponse createUser(User user, MultipartFile profileImage, String userAgent, String clientHintPlatform,
+			String clientIp);
+    public JwtResponse logIn(String userName, String password, String userAgent, String clientHintPlatform,
+			String clientIp);
 
     // ---- Update ----
     public User updateUser( User user, MultipartFile profileImage, String id, String userId);

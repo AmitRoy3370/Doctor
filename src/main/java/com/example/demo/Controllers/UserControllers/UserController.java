@@ -2,6 +2,9 @@ package com.example.demo.Controllers.UserControllers;
 
 import com.example.demo.Models.UserModels.User;
 import com.example.demo.Services.UserServices.UserService;
+
+import jakarta.servlet.http.HttpServletRequest;
+
 import com.example.demo.DTOFiles.JwtResponse;
 import com.example.demo.DTOFiles.UserResponseDTO;
 
@@ -28,6 +31,20 @@ public class UserController {
 	@Autowired
 	private UserService userService;
 
+	private String extractClientIp(HttpServletRequest request) {
+		// If behind Cloudflare/Nginx, prefer CF-Connecting-IP or X-Forwarded-For
+		// (validated at proxy)
+		String cfIp = request.getHeader("CF-Connecting-IP");
+		if (cfIp != null && !cfIp.isBlank()) {
+			return cfIp.trim();
+		}
+		String xff = request.getHeader("X-Forwarded-For");
+		if (xff != null && !xff.isBlank()) {
+			return xff.split(",")[0].trim();
+		}
+		return request.getRemoteAddr();
+	}
+
 	// ===============================
 	// AUTHENTICATION ENDPOINTS
 	// ===============================
@@ -37,9 +54,19 @@ public class UserController {
 	 */
 	@PostMapping("/register")
 	public ResponseEntity<?> registerUser(@RequestPart("user") User user,
-			@RequestPart(value = "profileImage", required = false) MultipartFile profileImage) {
+			@RequestPart(value = "profileImage", required = false) MultipartFile profileImage,
+			HttpServletRequest request) {
+
+		String userAgent = request.getHeader("User-Agent");
+		String clientHintPlatform = request.getHeader("Sec-CH-UA-Platform"); // e.g., "\"Android\"", "\"Windows\""
+		String clientIp = extractClientIp(request);
+
+		System.out.println("user agent:- " + userAgent);
+		System.out.println("clientHintPlatform:- " + clientHintPlatform);
+		System.out.println("clientIp:- " + clientIp);
+
 		try {
-			JwtResponse response = userService.createUser(user, profileImage);
+			JwtResponse response = userService.createUser(user, profileImage, userAgent, clientHintPlatform, clientIp);
 			return ResponseEntity.status(HttpStatus.CREATED).body(response);
 		} catch (NullPointerException e) {
 			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse(e.getMessage()));
@@ -55,9 +82,18 @@ public class UserController {
 	 * User login POST /api/users/login
 	 */
 	@PostMapping("/login")
-	public ResponseEntity<?> login(@RequestParam String userName, @RequestParam String password) {
+	public ResponseEntity<?> login(@RequestParam String userName, @RequestParam String password, HttpServletRequest request) {
+
+		String userAgent = request.getHeader("User-Agent");
+		String clientHintPlatform = request.getHeader("Sec-CH-UA-Platform"); // e.g., "\"Android\"", "\"Windows\""
+		String clientIp = extractClientIp(request);
+
+		System.out.println("user agent:- " + userAgent);
+		System.out.println("clientHintPlatform:- " + clientHintPlatform);
+		System.out.println("clientIp:- " + clientIp);
+
 		try {
-			JwtResponse response = userService.logIn(userName, password);
+			JwtResponse response = userService.logIn(userName, password, userAgent, clientHintPlatform, clientIp);
 			return ResponseEntity.ok(response);
 		} catch (NullPointerException e) {
 			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse(e.getMessage()));
@@ -423,9 +459,7 @@ public class UserController {
 	 * Update profile image PUT /api/users/{id}/profileimage
 	 */
 	@PutMapping("/{id}/profileimage")
-	public ResponseEntity<?> updateProfileImage(
-			@PathVariable String id,
-			@RequestParam("file") MultipartFile file,
+	public ResponseEntity<?> updateProfileImage(@PathVariable String id, @RequestParam("file") MultipartFile file,
 			@RequestParam String userId) {
 		try {
 			User updatedUser = userService.updateProfileImage(id, file, userId);
@@ -669,64 +703,60 @@ public class UserController {
 	 * GET /api/users/paged?page=0&size=20&sort=name,asc
 	 */
 	@GetMapping("/paged")
-	public ResponseEntity<?> getAllUsersPaged(
-	        @PageableDefault(size = 20, sort = "name") Pageable pageable) {
-	    try {
-	        return ResponseEntity.ok(userService.getAllUsersPaged(pageable));
-	    } catch (NoSuchElementException e) {
-	        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
-	    } catch (Exception e) {
-	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                .body(errorResponse("Failed to fetch users: " + e.getMessage()));
-	    }
+	public ResponseEntity<?> getAllUsersPaged(@PageableDefault(size = 20, sort = "name") Pageable pageable) {
+		try {
+			return ResponseEntity.ok(userService.getAllUsersPaged(pageable));
+		} catch (NoSuchElementException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(errorResponse("Failed to fetch users: " + e.getMessage()));
+		}
 	}
 
 	/**
 	 * GET /api/users/paged/sorted/asc?page=0&size=20
 	 */
 	@GetMapping("/paged/sorted/asc")
-	public ResponseEntity<?> getAllUsersSortedAscPaged(
-	        @PageableDefault(size = 20, sort = "name") Pageable pageable) {
-	    try {
-	        return ResponseEntity.ok(userService.getAllUsersOrderByNameAscPaged(pageable));
-	    } catch (NoSuchElementException e) {
-	        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
-	    } catch (Exception e) {
-	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                .body(errorResponse("Failed to fetch users: " + e.getMessage()));
-	    }
+	public ResponseEntity<?> getAllUsersSortedAscPaged(@PageableDefault(size = 20, sort = "name") Pageable pageable) {
+		try {
+			return ResponseEntity.ok(userService.getAllUsersOrderByNameAscPaged(pageable));
+		} catch (NoSuchElementException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(errorResponse("Failed to fetch users: " + e.getMessage()));
+		}
 	}
 
 	/**
 	 * GET /api/users/paged/sorted/desc?page=0&size=20
 	 */
 	@GetMapping("/paged/sorted/desc")
-	public ResponseEntity<?> getAllUsersSortedDescPaged(
-	        @PageableDefault(size = 20, sort = "name") Pageable pageable) {
-	    try {
-	        return ResponseEntity.ok(userService.getAllUsersOrderByNameDescPaged(pageable));
-	    } catch (NoSuchElementException e) {
-	        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
-	    } catch (Exception e) {
-	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                .body(errorResponse("Failed to fetch users: " + e.getMessage()));
-	    }
+	public ResponseEntity<?> getAllUsersSortedDescPaged(@PageableDefault(size = 20, sort = "name") Pageable pageable) {
+		try {
+			return ResponseEntity.ok(userService.getAllUsersOrderByNameDescPaged(pageable));
+		} catch (NoSuchElementException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(errorResponse("Failed to fetch users: " + e.getMessage()));
+		}
 	}
 
 	/**
 	 * GET /api/users/paged/native?page=0&size=20
 	 */
 	@GetMapping("/paged/native")
-	public ResponseEntity<?> getAllUsersNativePaged(
-	        @PageableDefault(size = 20, sort = "name") Pageable pageable) {
-	    try {
-	        return ResponseEntity.ok(userService.findAllNativePaged(pageable));
-	    } catch (NoSuchElementException e) {
-	        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
-	    } catch (Exception e) {
-	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                .body(errorResponse("Failed to fetch users: " + e.getMessage()));
-	    }
+	public ResponseEntity<?> getAllUsersNativePaged(@PageableDefault(size = 20, sort = "name") Pageable pageable) {
+		try {
+			return ResponseEntity.ok(userService.findAllNativePaged(pageable));
+		} catch (NoSuchElementException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(errorResponse("Failed to fetch users: " + e.getMessage()));
+		}
 	}
 
 	/**
@@ -734,17 +764,17 @@ public class UserController {
 	 */
 	@GetMapping("/paged/search")
 	public ResponseEntity<?> searchUsersPaged(@RequestParam String keyword,
-	                                          @PageableDefault(size = 20) Pageable pageable) {
-	    try {
-	        return ResponseEntity.ok(userService.searchUsersPaged(keyword, pageable));
-	    } catch (NullPointerException e) {
-	        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse(e.getMessage()));
-	    } catch (NoSuchElementException e) {
-	        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
-	    } catch (Exception e) {
-	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                .body(errorResponse("Search failed: " + e.getMessage()));
-	    }
+			@PageableDefault(size = 20) Pageable pageable) {
+		try {
+			return ResponseEntity.ok(userService.searchUsersPaged(keyword, pageable));
+		} catch (NullPointerException e) {
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse(e.getMessage()));
+		} catch (NoSuchElementException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(errorResponse("Search failed: " + e.getMessage()));
+		}
 	}
 
 	/**
@@ -752,17 +782,17 @@ public class UserController {
 	 */
 	@GetMapping("/paged/search/name")
 	public ResponseEntity<?> searchByNamePaged(@RequestParam String name,
-	                                           @PageableDefault(size = 20) Pageable pageable) {
-	    try {
-	        return ResponseEntity.ok(userService.searchByNamePaged(name, pageable));
-	    } catch (NullPointerException e) {
-	        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse(e.getMessage()));
-	    } catch (NoSuchElementException e) {
-	        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
-	    } catch (Exception e) {
-	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                .body(errorResponse("Search failed: " + e.getMessage()));
-	    }
+			@PageableDefault(size = 20) Pageable pageable) {
+		try {
+			return ResponseEntity.ok(userService.searchByNamePaged(name, pageable));
+		} catch (NullPointerException e) {
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse(e.getMessage()));
+		} catch (NoSuchElementException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(errorResponse("Search failed: " + e.getMessage()));
+		}
 	}
 
 	/**
@@ -770,17 +800,17 @@ public class UserController {
 	 */
 	@GetMapping("/paged/search/name/ignorecase")
 	public ResponseEntity<?> searchByNameIgnoreCasePaged(@RequestParam String name,
-	                                                     @PageableDefault(size = 20) Pageable pageable) {
-	    try {
-	        return ResponseEntity.ok(userService.findByNameIgnoreCasePaged(name, pageable));
-	    } catch (NullPointerException e) {
-	        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse(e.getMessage()));
-	    } catch (NoSuchElementException e) {
-	        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
-	    } catch (Exception e) {
-	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                .body(errorResponse("Search failed: " + e.getMessage()));
-	    }
+			@PageableDefault(size = 20) Pageable pageable) {
+		try {
+			return ResponseEntity.ok(userService.findByNameIgnoreCasePaged(name, pageable));
+		} catch (NullPointerException e) {
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse(e.getMessage()));
+		} catch (NoSuchElementException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(errorResponse("Search failed: " + e.getMessage()));
+		}
 	}
 
 	/**
@@ -788,17 +818,17 @@ public class UserController {
 	 */
 	@GetMapping("/paged/search/username")
 	public ResponseEntity<?> searchByUsernamePaged(@RequestParam String username,
-	                                               @PageableDefault(size = 20) Pageable pageable) {
-	    try {
-	        return ResponseEntity.ok(userService.searchByUserNamePaged(username, pageable));
-	    } catch (NullPointerException e) {
-	        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse(e.getMessage()));
-	    } catch (NoSuchElementException e) {
-	        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
-	    } catch (Exception e) {
-	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                .body(errorResponse("Search failed: " + e.getMessage()));
-	    }
+			@PageableDefault(size = 20) Pageable pageable) {
+		try {
+			return ResponseEntity.ok(userService.searchByUserNamePaged(username, pageable));
+		} catch (NullPointerException e) {
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse(e.getMessage()));
+		} catch (NoSuchElementException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(errorResponse("Search failed: " + e.getMessage()));
+		}
 	}
 
 	/**
@@ -806,49 +836,47 @@ public class UserController {
 	 */
 	@GetMapping("/paged/search/native/name")
 	public ResponseEntity<?> searchByNameNativePaged(@RequestParam String name,
-	                                                 @PageableDefault(size = 20) Pageable pageable) {
-	    try {
-	        return ResponseEntity.ok(userService.searchByNameNativePaged(name, pageable));
-	    } catch (NullPointerException e) {
-	        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse(e.getMessage()));
-	    } catch (NoSuchElementException e) {
-	        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
-	    } catch (Exception e) {
-	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                .body(errorResponse("Search failed: " + e.getMessage()));
-	    }
+			@PageableDefault(size = 20) Pageable pageable) {
+		try {
+			return ResponseEntity.ok(userService.searchByNameNativePaged(name, pageable));
+		} catch (NullPointerException e) {
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse(e.getMessage()));
+		} catch (NoSuchElementException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(errorResponse("Search failed: " + e.getMessage()));
+		}
 	}
 
 	/**
 	 * GET /api/users/paged/withprofileimage?page=0&size=20
 	 */
 	@GetMapping("/paged/withprofileimage")
-	public ResponseEntity<?> findUsersWithProfileImagePaged(
-	        @PageableDefault(size = 20) Pageable pageable) {
-	    try {
-	        return ResponseEntity.ok(userService.findUsersWithProfileImagePaged(pageable));
-	    } catch (NoSuchElementException e) {
-	        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
-	    } catch (Exception e) {
-	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                .body(errorResponse("Failed to fetch users: " + e.getMessage()));
-	    }
+	public ResponseEntity<?> findUsersWithProfileImagePaged(@PageableDefault(size = 20) Pageable pageable) {
+		try {
+			return ResponseEntity.ok(userService.findUsersWithProfileImagePaged(pageable));
+		} catch (NoSuchElementException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(errorResponse("Failed to fetch users: " + e.getMessage()));
+		}
 	}
 
 	/**
 	 * GET /api/users/paged/withoutprofileimage?page=0&size=20
 	 */
 	@GetMapping("/paged/withoutprofileimage")
-	public ResponseEntity<?> findUsersWithoutProfileImagePaged(
-	        @PageableDefault(size = 20) Pageable pageable) {
-	    try {
-	        return ResponseEntity.ok(userService.findUsersWithoutProfileImagePaged(pageable));
-	    } catch (NoSuchElementException e) {
-	        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
-	    } catch (Exception e) {
-	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                .body(errorResponse("Failed to fetch users: " + e.getMessage()));
-	    }
+	public ResponseEntity<?> findUsersWithoutProfileImagePaged(@PageableDefault(size = 20) Pageable pageable) {
+		try {
+			return ResponseEntity.ok(userService.findUsersWithoutProfileImagePaged(pageable));
+		} catch (NoSuchElementException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(errorResponse("Failed to fetch users: " + e.getMessage()));
+		}
 	}
 
 	/**
@@ -856,17 +884,17 @@ public class UserController {
 	 */
 	@GetMapping("/paged/profileimage/{profileImageId}")
 	public ResponseEntity<?> findByProfileImageIdPaged(@PathVariable String profileImageId,
-	                                                   @PageableDefault(size = 20) Pageable pageable) {
-	    try {
-	        return ResponseEntity.ok(userService.findByProfileImageIdPaged(profileImageId, pageable));
-	    } catch (NullPointerException e) {
-	        return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse(e.getMessage()));
-	    } catch (NoSuchElementException e) {
-	        return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
-	    } catch (Exception e) {
-	        return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
-	                .body(errorResponse("Failed to fetch users: " + e.getMessage()));
-	    }
+			@PageableDefault(size = 20) Pageable pageable) {
+		try {
+			return ResponseEntity.ok(userService.findByProfileImageIdPaged(profileImageId, pageable));
+		} catch (NullPointerException e) {
+			return ResponseEntity.status(HttpStatus.BAD_REQUEST).body(errorResponse(e.getMessage()));
+		} catch (NoSuchElementException e) {
+			return ResponseEntity.status(HttpStatus.NOT_FOUND).body(errorResponse(e.getMessage()));
+		} catch (Exception e) {
+			return ResponseEntity.status(HttpStatus.INTERNAL_SERVER_ERROR)
+					.body(errorResponse("Failed to fetch users: " + e.getMessage()));
+		}
 	}
 
 	// ===============================
