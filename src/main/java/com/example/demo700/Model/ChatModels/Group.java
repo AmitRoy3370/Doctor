@@ -14,7 +14,7 @@ import jakarta.persistence.PrePersist;
 import jakarta.persistence.Table;
 import lombok.Data;
 
-@Table(name="group")
+@Table(name="\"group\"")
 @Entity
 public class Group implements Serializable {
 
