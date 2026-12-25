@@ -65,8 +65,9 @@ public class MFAServices {
 
 		}
 
-		boolean matches = MessageDigest.isEqual(otp.getBytes(StandardCharsets.UTF_8),
-				sha256(otp).getBytes(StandardCharsets.UTF_8));
+		boolean matches = MessageDigest.isEqual(
+        otp.getBytes(StandardCharsets.UTF_8),
+        sha256(submittedOTP).getBytes(StandardCharsets.UTF_8));
 
 		if (!matches) {
 
